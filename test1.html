@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MusicGraph Kids — 사진 → 음악 숏폼</title>
+  <style>
+    :root{--bg:#0b0f14;--panel:#121826;--muted:#1a2233;--text:#e6edf3;--sub:#9fb0c3;--acc:#70d6ff;--ok:#8bffb0;--warn:#ffd166;--err:#ff6b6b}
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(180deg,#0b0f14,#0e1522 40%,#0b0f14);color:var(--text);font:14px/1.3 system-ui,Segoe UI,Roboto,Pretendard,Apple SD Gothic Neo,sans-serif}
+    header{padding:14px 18px;border-bottom:1px solid #20304a;background:rgba(10,15,25,.7);backdrop-filter:saturate(140%) blur(8px);position:sticky;top:0;z-index:5}
+    .wrap{max-width:1100px;margin:0 auto;padding:18px}
+    .grid{display:grid;gap:16px}
+    @media (min-width:1024px){.grid{grid-template-columns:360px 1fr}}
+    .card{background:linear-gradient(180deg,#121826,#0f1624);border:1px solid #1e2a40;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .card h3{margin:0 0 10px 0;font-size:15px;color:#bcd}
+    .pad{padding:16px}
+    input[type=file],select,button,.pill{border-radius:12px;border:1px solid #2a3b5d;background:#0e1522;color:var(--text)}
+    button{padding:10px 14px;cursor:pointer}
+    .btn{display:inline-flex;align-items:center;gap:8px}
+    .btn.primary{background:linear-gradient(180deg,#1b3a6b,#0e2547);border-color:#345a9a}
+    .btn.ghost{background:#0e1522;border-color:#24324f}
+    .btn.warn{background:#3b2d06;border-color:#6a520a}
+    .btn.ok{background:#0f3b24;border-color:#1b6b45}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .row > *{flex:1}
+    .muted{color:var(--sub)}
+    .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px dashed #3a5278;border-radius:999px;font-size:12px}
+    .pill{padding:8px 10px}
+    .kvs{display:grid;grid-template-columns:120px 1fr;gap:10px;margin:8px 0}
+    .sep{height:1px;background:linear-gradient(90deg,transparent,#21314d,transparent);margin:14px 0}
+    canvas{width:100%;height:auto;background:#000;border-bottom-left-radius:16px;border-bottom-right-radius:16px}
+    .tbl{width:100%;border-collapse:separate;border-spacing:0 8px}
+    .tbl th{font-weight:600;text-align:left;color:#bcd}
+    .tbl td,.tbl th{padding:6px 8px}
+    .tbl tr{background:#0d1422;border:1px solid #1a2842}
+    .tbl tr td:first-child{border-top-left-radius:10px;border-bottom-left-radius:10px}
+    .tbl tr td:last-child{border-top-right-radius:10px;border-bottom-right-radius:10px}
+    .adbox{background:linear-gradient(180deg,#15100a,#0f0b06);border:1px solid #4a351a;color:#ffdca8;padding:12px;border-radius:12px}
+    .foot{color:#9bb;opacity:.9;font-size:12px}
+    .hidden{display:none}
+    .tag{font-size:11px;padding:4px 8px;border-radius:999px;border:1px solid #2a3b5d;background:#0e1522;color:#cfe}
+    .warning{color:var(--warn)}
+  .camWrap{border:1px solid #1e2a40;background:#0d1422;padding:10px;border-radius:12px;margin-top:10px}
+.camWrap video{width:100%;border-radius:10px;background:#000}
+.dropzone{margin-top:8px;padding:16px;text-align:center;border:1px dashed #2a3b5d;border-radius:12px;background:#0e1522}
+.dropzone.hover{outline:2px solid #345a9a}
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap row" style="justify-content:space-between">
+      <div class="row" style="gap:12px">
+        <strong>🎵 MusicGraph Kids</strong>
+        <span class="badge"><span id="quotaBadge">무료 5회 남음</span></span>
+        <span id="premiumBadge" class="badge hidden">🌟 Premium 구독중</span>
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn ghost" id="btnHow">사용법</button>
+        <button class="btn" id="btnPolicy">보호자 안내</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap grid">
+    <!-- Left: Controls -->
+    <section class="card">
+      <div class="pad">
+        <h3>1) 사진 업로드 & 분석</h3>
+        <div class="row">
+          <input id="file" type="file" accept="image/*" class="pill" />
+          <select id=\"clusters\" class=\"pill\" title=\"색상 기반 요소 개수\">
+            <option value=\"3\">요소 3개</option>
+            <option value=\"4\" selected>요소 4개</option>
+            <option value=\"5\">요소 5개</option>
+            <option value=\"6\">요소 6개</option>
+          </select>
+          <select id=\"segMethod\" class=\"pill\" title=\"분할 방식\">
+            <option value=\"kmeans\" selected>색상 K-means</option>
+            <option value=\"contour\">윤곽(Contour)</option>
+          </select>
+          <button class="btn primary" id="btnAnalyze">사진 분석</button>
+        </div>
+        <p class=\"muted\" style=\"margin-top:8px\">* 외부 AI 없이 브라우저에서 색상 K-means로 자동 분할합니다. (개념 증명) · <strong>붙여넣기/드래그앤드롭/카메라/URL</strong> 모두 지원.</p>
+
+        <div id=\"dropzone\" class=\"dropzone\">여기에 이미지를 드래그&드롭하거나 PC에서는 <strong>Ctrl+V</strong>로 붙여넣기</div>
+        <div class=\"row\" style=\"margin-top:8px\"> 
+          <input id=\"urlInput\" class=\"pill\" placeholder=\"이미지 URL 붙여넣기 (https://...)\" />
+          <button id=\"btnImportUrl\" class=\"btn\">URL 가져오기</button>
+          <button id=\"btnOpenCam\" class=\"btn primary\">📷 카메라 열기</button>
+        </div>
+        <small class=\"muted\">* PC도 웹캠이 있으면 촬영 가능. 카메라 권한은 <strong>HTTPS (또는 localhost)</strong>에서만 동작.</small>
+        <div id=\"camWrap\" class=\"camWrap hidden\">
+          <video id=\"camVideo\" autoplay playsinline></video>
+          <div class=\"row\" style=\"margin-top:8px\">
+            <button id=\"btnSnap\" class=\"btn ok\">📸 촬영</button>
+            <button id=\"btnSwitchCam\" class=\"btn ghost\">카메라 전환</button>
+            <button id=\"btnCloseCam\" class=\"btn warn\">닫기</button>
+          </div>
+        </div>
+        <div class="sep"></div>
+
+        <h3>2) 요소별 음 배정</h3>
+        <div class="row">
+          <label>템포(BPM)
+            <input id="bpm" class="pill" type="number" min="60" max="180" value="100"/>
+          </label>
+          <label>길이(초)
+            <input id="duration" class="pill" type="number" min="4" max="30" value="10"/>
+          </label>
+          <label>프레임율
+            <input id="fps" class="pill" type="number" min="24" max="60" value="30"/>
+          </label>
+        </div>
+        <table class="tbl" id="mapTable">
+          <thead><tr><th>요소</th><th>음</th><th>파형</th><th>볼륨</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="sep"></div>
+
+        <h3>3) 영상 만들기</h3>
+        <div class="row">
+          <button class="btn ok" id="btnRender">🎬 영상 생성 (WebM)</button>
+          <a id="download" class="btn ghost hidden" download="musicgraph.webm">다운로드</a>
+        </div>
+        <p id="gateMsg" class="muted"></p>
+        <div id="adGate" class="adbox hidden">
+          <div class="row" style="justify-content:space-between">
+            <strong>🎁 추가 감상 기회 — 리워드 광고</strong>
+            <span class="tag">테스트 모드</span>
+          </div>
+          <p>광고 15초를 보면 오늘의 남은 횟수 +1</p>
+          <div class="row">
+            <button id="btnWatchAd" class="btn warn">광고 보기 (시뮬레이션)</button>
+            <span id="adTimer" class="muted"></span>
+          </div>
+        </div>
+        <div class="sep"></div>
+
+        <h3>4) 구독 (PayPal)</h3>
+        <p class="muted">미국 기준 <strong>$4.99/월</strong> (예: 한국 약 6,000원). 구독 시 일일 제한 해제 + 워터마크 제거.</p>
+        <div id="paypal-container"></div>
+        <p class="foot">* 실제 결제는 테스트용입니다. 운영 시 서버 검증(웹훅) 필요.</p>
+      </div>
+    </section>
+
+    <!-- Right: Preview -->
+    <section class="card">
+      <div class="pad">
+        <h3>미리보기 & 캔버스</h3>
+        <div class="row">
+          <span class="tag">이미지</span>
+          <span class="tag">요소 오버레이</span>
+          <span class="tag">오디오 반응</span>
+        </div>
+      </div>
+      <canvas id="stage" width="960" height="540"></canvas>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>안전 고지: 본 서비스는 <strong class="warning">13세 미만</strong> 아동은 보호자 동의 없이 사용하면 안 됩니다 (미국 COPPA 준수). 얼굴 등 민감한 이미지 업로드 금지.
+       공개 게시/수익참여는 보호자 계정으로만 가능하게 설계하세요.</p>
+  </footer>
+
+  <!-- Optional: PayPal JS SDK (replace YOUR_CLIENT_ID) -->
+  <script src="https://www.paypal.com/sdk/js?client-id=YOUR_CLIENT_ID&vault=true&intent=subscription&currency=USD" data-sdk-integration-source="button-factory"></script>
+
+  <script>
+    // ===== Global State =====
+    const els = {$1,
+      segMethod: document.getElementById('segMethod'),
+    };
+
+    const state = {$1,
+      camStream: null,
+      useBackCam: true,
+    };
+
+    // ===== Daily quota & premium gating =====
+    function loadQuota(){
+      const today = new Date().toISOString().slice(0,10);
+      const rec = JSON.parse(localStorage.getItem('mg_quota')||'{}');
+      if(rec.date !== today){
+        state.usedToday = 0; rec.date = today; rec.used = 0;
+      } else {
+        state.usedToday = rec.used||0;
+      }
+      state.premium = localStorage.getItem('mg_premium')==='1';
+      renderQuota();
+    }
+    function saveQuota(){
+      const today = new Date().toISOString().slice(0,10);
+      localStorage.setItem('mg_quota', JSON.stringify({date:today, used:state.usedToday}));
+    }
+    function renderQuota(){
+      if(state.premium){
+        els.quotaBadge.textContent = '무제한';
+        els.premiumBadge.classList.remove('hidden');
+        els.adBox.classList.add('hidden');
+      }else{
+        const left = Math.max(0,5 - state.usedToday);
+        els.quotaBadge.textContent = `무료 ${left}회 남음`;
+        els.premiumBadge.classList.add('hidden');
+      }
+    }
+
+    // ===== Image load and draw =====
+    const ctx = els.stage.getContext('2d');
+    function drawImageToCanvas(img){
+      const W = els.stage.width, H = els.stage.height;
+      // cover fit
+      const r = Math.max(W/img.width, H/img.height);
+      const w = img.width * r, h = img.height * r;
+      const x = (W - w)/2, y = (H - h)/2;
+      ctx.clearRect(0,0,W,H);
+      ctx.drawImage(img, x, y, w, h);
+      return {x,y,w,h};
+    }
+
+    // ===== K-means segmentation (color clusters) =====
+    function kmeansSegmentation(img, k=4){
+      const off = document.createElement('canvas');
+      const octx = off.getContext('2d');
+      const MAXW = 256; // downscale for speed
+      const scale = Math.min(1, MAXW / img.width);
+      off.width = Math.round(img.width*scale); off.height = Math.round(img.height*scale);
+      octx.drawImage(img, 0,0, off.width, off.height);
+      const {data} = octx.getImageData(0,0,off.width,off.height);
+      // init centers by simple sampling
+      const centers = [];
+      for(let i=0;i<k;i++){
+        const idx = (Math.floor(i*(data.length/4)/k))*4;
+        centers.push([data[idx],data[idx+1],data[idx+2]]);
+      }
+      const labels = new Uint8Array(off.width*off.height);
+      for(let iter=0; iter<8; iter++){
+        // assign
+        for(let p=0,pi=0; p<labels.length; p++, pi+=4){
+          let best=1e9,bid=0; const r=data[pi],g=data[pi+1],b=data[pi+2];
+          for(let c=0;c<k;c++){
+            const dr=r-centers[c][0], dg=g-centers[c][1], db=b-centers[c][2];
+            const d = dr*dr+dg*dg+db*db;
+            if(d<best){best=d;bid=c}
+          }
+          labels[p]=bid;
+        }
+        // update
+        const sum = new Array(k).fill(0).map(()=>[0,0,0,0]);
+        for(let p=0,pi=0;p<labels.length;p++,pi+=4){
+          const c=labels[p]; sum[c][0]+=data[pi]; sum[c][1]+=data[pi+1]; sum[c][2]+=data[pi+2]; sum[c][3]++;
+        }
+        for(let c=0;c<k;c++) if(sum[c][3]>0){
+          centers[c][0]=sum[c][0]/sum[c][3]; centers[c][1]=sum[c][1]/sum[c][3]; centers[c][2]=sum[c][2]/sum[c][3];
+        }
+      }
+      // Build masks & bboxes (in full canvas space)
+      const segs = [];
+      for(let c=0;c<k;c++){
+        segs.push({id:c,color:centers[c].map(x=>Math.round(x)), mask:new Uint8Array(els.stage.width*els.stage.height), bbox:{x:1e9,y:1e9,w:0,h:0}, note:'C4', wave:'sine', gain:0.4});
+      }
+      // Map back to stage size using simple nearest-neighbor scaling into stage draw rect
+      const W=els.stage.width,H=els.stage.height;
+      const pos = drawImageToCanvas(img); // to obtain placement
+      const sx = off.width/pos.w, sy = off.height/pos.h;
+      for(let y=0;y<pos.h;y++){
+        for(let x=0;x<pos.w;x++){
+          const lx = Math.min(off.width-1, Math.max(0, Math.floor(x*sx)));
+          const ly = Math.min(off.height-1, Math.max(0, Math.floor(y*sy)));
+          const lab = labels[ly*off.width+lx];
+          const gx = (pos.x|0)+x, gy=(pos.y|0)+y;
+          const gi = gy*W + gx;
+          segs[lab].mask[gi]=1;
+          // bbox
+          let s=segs[lab];
+          if(gx<s.bbox.x) s.bbox.x=gx; if(gy<s.bbox.y) s.bbox.y=gy;
+          if(gx> s.bbox.w) s.bbox.w=gx; if(gy> s.bbox.h) s.bbox.h=gy;
+        }
+      }
+      // finalize bbox w/h
+      for(const s of segs){ s.bbox.w = s.bbox.w - s.bbox.x + 1; s.bbox.h = s.bbox.h - s.bbox.y + 1; }
+      return segs;
+    }
+
+    // Contour-based segmentation using OpenCV.js
+    function cvReady(){ return (window.cv && cv.Mat); }
+    function contourSegmentation(img, maxRegions=8, minArea=2000){
+      if(!cvReady()){ alert('OpenCV.js 로딩 중입니다. 잠시 후 다시 시도하세요.'); return []; }
+      const W=els.stage.width,H=els.stage.height;
+      // draw image to offscreen with same placement as stage
+      const pos = drawImageToCanvas(img);
+      const off=document.createElement('canvas'); off.width=W; off.height=H; const octx=off.getContext('2d');
+      octx.fillStyle='#000'; octx.fillRect(0,0,W,H);
+      octx.drawImage(img, pos.x, pos.y, pos.w, pos.h);
+
+      let src = cv.imread(off);
+      let gray = new cv.Mat(); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      cv.GaussianBlur(gray, gray, new cv.Size(5,5), 0, 0, cv.BORDER_DEFAULT);
+      let edges = new cv.Mat(); cv.Canny(gray, edges, 75, 150);
+      let kernel = cv.Mat.ones(3,3, cv.CV_8U); cv.morphologyEx(edges, edges, cv.MORPH_CLOSE, kernel);
+      let contours = new cv.MatVector(); let hierarchy = new cv.Mat();
+      cv.findContours(edges, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+      const segs=[];
+      for(let i=0;i<contours.size();i++){
+        const cnt = contours.get(i);
+        const area = cv.contourArea(cnt);
+        if(area < minArea){ cnt.delete(); continue; }
+        const rect = cv.boundingRect(cnt);
+        const mask = cv.Mat.zeros(H, W, cv.CV_8U);
+        const mv = new cv.MatVector(); mv.push_back(cnt);
+        cv.drawContours(mask, mv, -1, new cv.Scalar(255), -1);
+        const mean = cv.mean(src, mask); // rgba
+        const mdata = new Uint8Array(W*H); mdata.set(mask.data);
+        segs.push({ id: segs.length, color:[mean[0]|0, mean[1]|0, mean[2]|0], mask:mdata, bbox:{x:rect.x,y:rect.y,w:rect.width,h:rect.height}, note:'C4', wave:'sine', gain:0.4 });
+        mv.delete(); mask.delete(); cnt.delete();
+      }
+      // cleanup mats
+      src.delete(); gray.delete(); edges.delete(); kernel.delete(); contours.delete(); hierarchy.delete();
+
+      // keep top regions by area
+      segs.sort((a,b)=> (b.bbox.w*b.bbox.h)-(a.bbox.w*a.bbox.h));
+      return segs.slice(0, maxRegions);
+    }
+
+    function drawOverlay(segments, t=0){
+      // redraw image first
+      drawImageToCanvas(state.image);
+      const W=els.stage.width,H=els.stage.height;
+      // overlay each segment as pulsating border
+      for(const s of segments){
+        const {x,y,w,h}=s.bbox; if(!isFinite(x)||w<=0||h<=0) continue;
+        const pulse = (Math.sin(t*4 + s.id)*0.5+0.5);
+        ctx.save();
+        ctx.strokeStyle = `rgba(${s.color[0]},${s.color[1]},${s.color[2]},${0.6*pulse+0.2})`;
+        ctx.lineWidth = 4 + pulse*6;
+        ctx.strokeRect(x,y,w,h);
+        ctx.restore();
+      }
+    }
+
+    // ===== UI: populate mapping table =====
+    const NOTES = ['C3','D3','E3','F3','G3','A3','B3','C4','D4','E4','F4','G4','A4','B4','C5'];
+    const WAVES = ['sine','triangle','square','sawtooth'];
+    function refreshMapTable(){
+      els.mapTableBody.innerHTML = '';
+      for(const s of state.segments){
+        const tr = document.createElement('tr');
+        const colorSwatch = `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:rgb(${s.color.join(',')});margin-right:6px;vertical-align:middle"></span>`;
+        tr.innerHTML = `
+          <td>${colorSwatch} 요소 ${s.id+1}</td>
+          <td><select data-id="${s.id}" data-key="note" class="pill">${NOTES.map(n=>`<option value="${n}" ${s.note===n?'selected':''}>${n}</option>`).join('')}</select></td>
+          <td><select data-id="${s.id}" data-key="wave" class="pill">${WAVES.map(w=>`<option value="${w}" ${s.wave===w?'selected':''}>${w}</option>`).join('')}</select></td>
+          <td><input data-id="${s.id}" data-key="gain" type="range" min="0" max="1" step="0.05" value="${s.gain}"/></td>
+        `;
+        els.mapTableBody.appendChild(tr);
+      }
+      els.mapTableBody.querySelectorAll('select,input').forEach(el=>{
+        el.addEventListener('input', e=>{
+          const id = +e.target.getAttribute('data-id');
+          const key = e.target.getAttribute('data-key');
+          let val = e.target.value; if(key==='gain') val = +val;
+          const seg = state.segments.find(s=>s.id===id); seg[key]=val;
+        });
+      });
+    }
+
+    // ===== Audio helpers =====
+    const NOTE_FREQ = (note)=>{
+      const N = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+      const m = note.match(/([A-G])(#?)(\d)/); if(!m) return 440;
+      const [_, L, sharp, oct] = m; const semis = (oct-4)*12 + N[L] + (sharp?1:0) - 9; // A4=440
+      return 440 * Math.pow(2, semis/12);
+    }
+
+    let audioCtx, destNode; // created on first render
+
+    function scheduleComposition({bpm,duration,segments}){
+      const beat = 60/bpm; // seconds per beat
+      const bars = Math.max(1, Math.floor(duration/(4*beat)));
+      const now = audioCtx.currentTime + 0.2; // slight offset
+      const endAt = now + bars*4*beat + 0.3;
+
+      for(const s of segments){
+        const freq = NOTE_FREQ(s.note);
+        // pattern: hit on beat cyle based on id
+        for(let b=0;b<bars*4;b++){
+          if(b%segments.length === s.id%segments.length){
+            const t = now + b*beat;
+            const osc = audioCtx.createOscillator(); osc.type = s.wave; osc.frequency.value = freq;
+            const g = audioCtx.createGain(); g.gain.value = 0.0001; // fade in
+            osc.connect(g).connect(destNode);
+            osc.start(t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(s.gain, t+0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, t+beat*0.9);
+            osc.stop(t+beat);
+          }
+        }
+      }
+      return endAt;
+    }
+
+    // ===== Recording (Canvas + Audio) =====
+    async function renderVideo(){
+      // Gate: quota
+      if(!state.premium && state.usedToday>=5){
+        els.gateMsg.textContent = '오늘 무료 생성 횟수를 다 사용했습니다. 구독하거나 리워드 광고를 보세요.';
+        els.adBox.classList.remove('hidden');
+        return;
+      }
+      els.gateMsg.textContent = '';
+
+      const fps = Math.min(60, Math.max(24, +els.fps.value||30));
+      const bpm = +els.bpm.value||100;
+      const duration = Math.min(30, Math.max(4, +els.duration.value||10));
+      if(!state.image || state.segments.length===0){ alert('먼저 사진을 분석하세요.'); return; }
+
+      const stream = els.stage.captureStream(fps);
+      if(!audioCtx){
+        audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      }
+      const audioDest = audioCtx.createMediaStreamDestination();
+      destNode = audioDest; // all sound -> dest
+
+      const mixed = new MediaStream();
+      stream.getVideoTracks().forEach(t=>mixed.addTrack(t));
+      audioDest.stream.getAudioTracks().forEach(t=>mixed.addTrack(t));
+
+      const rec = new MediaRecorder(mixed, {mimeType:'video/webm'});
+      const chunks=[]; rec.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+      const done = new Promise(res=>{ rec.onstop=()=>res(new Blob(chunks,{type:'video/webm'})); });
+
+      // start anim loop
+      let start; let raf;
+      function loop(ts){
+        if(!start) start = ts; const t = (ts-start)/1000; // seconds
+        drawOverlay(state.segments, t);
+        raf = requestAnimationFrame(loop);
+      }
+      rec.start();
+      requestAnimationFrame(loop);
+
+      const endAt = scheduleComposition({bpm,duration,segments:state.segments});
+
+      // stop after composition
+      const wait = (endAt - audioCtx.currentTime) * 1000;
+      await new Promise(r=>setTimeout(r, Math.max(1000, wait)));
+      cancelAnimationFrame(raf);
+      rec.stop();
+      const blob = await done;
+
+      // Save & quota ++
+      const url = URL.createObjectURL(blob);
+      els.download.href = url; els.download.classList.remove('hidden');
+      els.download.textContent = '다운로드 (.webm)';
+
+      if(!state.premium){ state.usedToday++; saveQuota(); renderQuota(); }
+    }
+
+    // ===== Event wiring =====
+
+    // --- Camera & Import helpers ---
+    async function openCamera(){
+      try{
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+          alert('이 브라우저는 카메라를 지원하지 않습니다.'); return;
+        }
+        const constraints = { video: { facingMode: state.useBackCam ? 'environment' : 'user' }, audio:false };
+        state.camStream = await navigator.mediaDevices.getUserMedia(constraints);
+        els.camVideo.srcObject = state.camStream;
+        els.camWrap.classList.remove('hidden');
+      }catch(err){ alert('카메라를 열 수 없습니다: '+(err && err.message || err)); }
+    }
+    function closeCamera(){
+      if(state.camStream){ state.camStream.getTracks().forEach(t=>t.stop()); state.camStream=null; }
+      els.camWrap.classList.add('hidden');
+    }
+    async function switchCam(){ state.useBackCam = !state.useBackCam; if(state.camStream){ closeCamera(); } openCamera(); }
+
+    function adoptImage(img){
+      state.image = img; state.width = img.width; state.height = img.height;
+      drawImageToCanvas(img);
+      const k = +els.clusters.value||4;
+      state.segments = kmeansSegmentation(img, k);
+      refreshMapTable();
+      drawOverlay(state.segments, 0);
+    }
+
+    async function importUrl(u){
+      try{
+        const res = await fetch(u, {mode:'cors'});
+        const blob = await res.blob();
+        const img = new Image(); img.onload=()=>adoptImage(img);
+        img.src = URL.createObjectURL(blob);
+      }catch(err){ alert('URL에서 이미지를 불러오지 못했습니다: '+(err && err.message || err)); }
+    }
+
+    // Buttons: camera & url
+    if(els.btnOpenCam) els.btnOpenCam.addEventListener('click', openCamera);
+    if(els.btnCloseCam) els.btnCloseCam.addEventListener('click', closeCamera);
+    if(els.btnSwitchCam) els.btnSwitchCam.addEventListener('click', switchCam);
+    if(els.btnImportUrl) els.btnImportUrl.addEventListener('click', ()=>{ const u = els.urlInput.value.trim(); if(u) importUrl(u); });
+
+    if(els.btnSnap) els.btnSnap.addEventListener('click', ()=>{
+      if(!els.camVideo || !els.camVideo.srcObject){ return; }
+      const off = document.createElement('canvas');
+      off.width = els.camVideo.videoWidth || 1280;
+      off.height = els.camVideo.videoHeight || 720;
+      off.getContext('2d').drawImage(els.camVideo,0,0,off.width,off.height);
+      off.toBlob(blob=>{
+        const img = new Image(); img.onload=()=>{ adoptImage(img); closeCamera(); };
+        img.src = URL.createObjectURL(blob);
+      }, 'image/jpeg', 0.92);
+    });
+
+    // Paste support (image or URL)
+    document.addEventListener('paste', (e)=>{
+      const cd = e.clipboardData; if(!cd) return;
+      for(const it of cd.items){
+        if(it.type && it.type.indexOf('image')===0){
+          const file = it.getAsFile(); const img = new Image(); img.onload=()=>adoptImage(img);
+          img.src = URL.createObjectURL(file); e.preventDefault(); return;
+        }
+      }
+      const text = cd.getData('text');
+      if(/^https?:\/\//.test(text)){ importUrl(text); e.preventDefault(); }
+    });
+
+    // Drag & drop support
+    if(els.dropzone){
+      ['dragenter','dragover'].forEach(ev=>els.dropzone.addEventListener(ev,(e)=>{e.preventDefault(); e.stopPropagation(); els.dropzone.classList.add('hover');}));
+      ;['dragleave','drop'].forEach(ev=>els.dropzone.addEventListener(ev,(e)=>{e.preventDefault(); e.stopPropagation(); els.dropzone.classList.remove('hover');}));
+      els.dropzone.addEventListener('drop',(e)=>{
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if(f && f.type && f.type.startsWith('image/')){
+          const img = new Image(); img.onload=()=>adoptImage(img); img.src = URL.createObjectURL(f);
+        }
+      });
+    }
+    els.btnAnalyze.addEventListener('click', async()=>{
+      // Prefer source from file/url/camera/paste already loaded into state.image
+      if(!state.image && !els.file.files[0]){ alert('이미지(업로드/붙여넣기/URL/카메라)를 준비하세요.'); return; }
+      const proceed = (img)=>{
+        const method = (els.segMethod && els.segMethod.value) || 'kmeans';
+        if(method==='contour'){
+          const segs = contourSegmentation(img, 8, 2000);
+          state.segments = segs;
+        }else{
+          const k = +els.clusters.value||4;
+          state.segments = kmeansSegmentation(img, k);
+        }
+        refreshMapTable();
+        drawOverlay(state.segments, 0);
+      };
+      if(state.image){ proceed(state.image); return; }
+      const img = new Image(); img.onload = ()=>{ state.image = img; proceed(img); };
+      img.src = URL.createObjectURL(els.file.files[0]);
+    }); return; }
+      const img = new Image(); img.onload = ()=>{
+        state.image = img; state.width = img.width; state.height=img.height;
+        drawImageToCanvas(img);
+        const k = +els.clusters.value||4;
+        state.segments = kmeansSegmentation(img, k);
+        refreshMapTable();
+        drawOverlay(state.segments, 0);
+      }; img.src = URL.createObjectURL(els.file.files[0]);
+    });
+
+    els.btnRender.addEventListener('click', renderVideo);
+
+    // Rewarded Ad (simulated)
+    let adTimerId; let left=15;
+    els.btnWatchAd.addEventListener('click', ()=>{
+      els.btnWatchAd.disabled = true; left=15; els.adTimer.textContent = '15초 남음';
+      adTimerId = setInterval(()=>{
+        left--; els.adTimer.textContent = left>0? left+'초 남음' : '완료! +1회 지급';
+        if(left<=0){ clearInterval(adTimerId); els.btnWatchAd.disabled=false; els.adTimer.textContent='리워드 지급됨';
+          // add one more chance
+          const rec = JSON.parse(localStorage.getItem('mg_quota')||'{}');
+          const today = new Date().toISOString().slice(0,10); if(rec.date!==today){ rec.date=today; rec.used=0; }
+          // grant negative usage (i.e., effectively +1 chance)
+          state.usedToday = Math.max(0, state.usedToday-1); saveQuota(); renderQuota();
+        }
+      }, 1000);
+    });
+
+    // PayPal (client demo). Replace PLAN_ID with your live plan.
+    function initPayPal(){
+      if(!window.paypal || !paypal.Buttons) return;
+      paypal.Buttons({
+        style:{shape:'pill', color:'gold', layout:'vertical', label:'subscribe'},
+        createSubscription: function(data, actions){
+          // Replace with your PayPal Plan ID created in dashboard
+          const PLAN_ID = 'P-EXAMPLE123456789';
+          return actions.subscription.create({ plan_id: PLAN_ID });
+        },
+        onApprove: function(data, actions){
+          // In production: send data.subscriptionID to your server for verification (webhook).
+          localStorage.setItem('mg_premium','1'); state.premium=true; renderQuota(); alert('구독이 활성화되었습니다! 감사합니다.');
+        },
+        onError: function(err){ console.error(err); alert('결제 에러: 콘솔을 확인하세요.'); }
+      }).render('#paypal-container');
+    }
+
+    // Tooltips / simple modals
+    document.getElementById('btnHow').addEventListener('click',()=>{
+      alert('1) 사진 선택 → "사진 분석"\n2) 요소별로 음/파형/볼륨 지정\n3) BPM/길이 설정 후 "영상 생성"\n4) 다운로드.\n\n* 무료 5회/일. 초과 시 구독 또는 리워드 광고(시뮬레이션).');
+    });
+    document.getElementById('btnPolicy').addEventListener('click',()=>{
+      alert('보호자 안내: 미국 COPPA 준수 필요(13세 미만 보호자 동의).\n아동 얼굴 등 민감 이미지 업로드 금지 권장.\n수익분배/현금화는 반드시 보호자 계정에서 처리하세요.');
+    });
+
+    // Boot
+    loadQuota();
+    window.addEventListener('load', initPayPal);
+  </script>
+
+  <!-- =============================
+    SERVER NOTES (for production)
+    - Next.js / Node API에서 PayPal 웹훅(Subscription Activated/Cancelled) 처리
+    - 구독 상태를 서버 DB(user_id, paypal_sub_id, status, current_period_end)로 관리
+    - /api/me 구독 상태 반환 → 클라이언트에서 gate 처리
+
+    예시(타입스크립트 의사코드):
+    /**
+    import type { NextApiRequest, NextApiResponse } from 'next';
+
+    export default async function paypalWebhook(req:NextApiRequest,res:NextApiResponse){
+      // Verify signature using PayPal certs (transmission_id, timestamp, cert_url, auth_algo, transmission_sig)
+      const event = req.body; // validated payload
+      switch(event.event_type){
+        case 'BILLING.SUBSCRIPTION.ACTIVATED':
+          // upsert user subscription active
+          break;
+        case 'BILLING.SUBSCRIPTION.CANCELLED':
+          // mark inactive
+          break;
+      }
+      res.status(200).end('OK');
+    }
+    */
+  ============================== -->
+  <!-- OpenCV.js for contour segmentation -->
+  <script async src="https://docs.opencv.org/4.x/opencv.js"></script>
+</body>
+</html>
